@@ -1,187 +1,180 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	"log"
 
-	"github.com/rpl/rpl-web/internal/model"
 	"github.com/jmoiron/sqlx"
+	"github.com/rpl/rpl-web/internal/model"
+	"github.com/rpl/rpl-web/internal/rbac"
 )
 
-// UserRepository implements model.UserRepository
+// UserRepository menyimpan operasi data akun dan hak akses.
 type UserRepository struct {
 	db *sqlx.DB
 }
 
-// NewUserRepository creates a new UserRepository
+// NewUserRepository membuat repository user.
 func NewUserRepository(db *sqlx.DB) *UserRepository {
 	return &UserRepository{db: db}
 }
 
-// Create creates a new user
-func (r *UserRepository) Create(user *model.User) error {
-	if err := user.Validate(); err != nil {
-		return fmt.Errorf("validating user: %w", err)
-	}
-
-	// Hash password
-	if err := user.SetPassword(user.Password); err != nil {
-		return fmt.Errorf("setting password: %w", err)
-	}
-
-	// Set defaults
-	now := time.Now().UTC()
-	user.CreatedAt = now
-	user.UpdatedAt = now
-	user.IsActive = true
-
-	// Insert user
-	_, err := r.db.Exec(
-		"INSERT INTO users (username, email, password, role_code, created_at, updated_at, is_active) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		user.Username,
-		user.Email,
-		user.Password,
-		user.RoleCode,
-		user.CreatedAt,
-		user.UpdatedAt,
-		user.IsActive,
-	)
+// Create menyimpan user baru dan langsung memberi satu hak akses.
+func (r *UserRepository) Create(ctx context.Context, u *model.User, roleCode string, prodiID *int64) (int64, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("creating user: %w", err)
+		return 0, fmt.Errorf("memulai transaksi: %w", err)
 	}
+	defer tx.Rollback()
 
-	log.Printf("User created: %s", user.Username)
-	return nil
-}
-
-// Update updates an existing user
-func (r *UserRepository) Update(user *model.User) error {
-	if err := user.Validate(); err != nil {
-		return fmt.Errorf("validating user: %w", err)
-	}
-
-	user.UpdatedAt = time.Now().UTC()
-
-	// If password is being updated, hash it
-	if user.Password != "" {
-		if err := user.SetPassword(user.Password); err != nil {
-			return fmt.Errorf("hashing new password: %w", err)
-		}
-	}
-
-	_, err := r.db.Exec(
-		"UPDATE users SET username = ?, email = ?, password = ?, role_code = ?, updated_at = ? WHERE id = ?",
-		user.Username,
-		user.Email,
-		user.Password,
-		user.RoleCode,
-		user.UpdatedAt,
-		user.ID,
-	)
+	res, err := tx.ExecContext(ctx, "INSERT INTO `user` (username, email, password_hash, nama_lengkap) VALUES (?, ?, ?, ?)",
+		u.Username, u.Email, u.PasswordHash, u.NamaLengkap)
 	if err != nil {
-		return fmt.Errorf("updating user: %w", err)
+		return 0, fmt.Errorf("menyimpan user: %w", err)
 	}
-
-	log.Printf("User updated: %s", user.Username)
-	return nil
-}
-
-// Delete deletes a user permanently
-func (r *UserRepository) Delete(id string) error {
-	result, err := r.db.Exec("DELETE FROM users WHERE id = ?", id)
+	id, err := res.LastInsertId()
 	if err != nil {
-		return fmt.Errorf("deleting user: %w", err)
+		return 0, fmt.Errorf("membaca id user: %w", err)
 	}
 
-	rowsAffected, _ := result.RowsAffected()
-	if rowsAffected == 0 {
-		return fmt.Errorf("user not found: %s", id)
+	var prodi any
+	if prodiID != nil {
+		prodi = *prodiID
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO user_hak_akses (user_id, hak_akses_id, prodi_id)
+		SELECT ?, id, ? FROM hak_akses WHERE code = ?`,
+		id, prodi, roleCode); err != nil {
+		return 0, fmt.Errorf("memberi hak akses: %w", err)
 	}
 
-	log.Printf("User deleted: %s", id)
-	return nil
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit user: %w", err)
+	}
+	return id, nil
 }
 
-// SoftDelete soft-deletes a user (sets is_active to false)
-func (r *UserRepository) SoftDelete(id string) error {
-	now := time.Now().UTC()
-	_, err := r.db.Exec(
-		"UPDATE users SET is_active = false, updated_at = ? WHERE id = ?",
-		now, id,
-	)
+// GetByUsername mengambil user berdasarkan username.
+func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*model.User, error) {
+	var u model.User
+	err := r.db.GetContext(ctx, &u,
+		"SELECT id, username, email, password_hash, nama_lengkap, is_active, created_at, updated_at FROM `user` WHERE username = ?",
+		username)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, model.WrapNotFound("user")
+	}
 	if err != nil {
-		return fmt.Errorf("soft deleting user: %w", err)
+		return nil, fmt.Errorf("mengambil user: %w", err)
 	}
-	log.Printf("User soft-deleted: %s", id)
-	return nil
+	return &u, nil
 }
 
-// GetByID retrieves a user by ID
-func (r *UserRepository) GetByID(id string) (*model.User, error) {
-	var user model.User
-	err := r.db.Get(&user, "SELECT id, username, email, password, role_code, created_at, updated_at, is_active, last_login_at FROM users WHERE id = ?", id)
+// GetByID mengambil user berdasarkan id.
+func (r *UserRepository) GetByID(ctx context.Context, id int64) (*model.User, error) {
+	var u model.User
+	err := r.db.GetContext(ctx, &u,
+		"SELECT id, username, email, password_hash, nama_lengkap, is_active, created_at, updated_at FROM `user` WHERE id = ?", id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, model.WrapNotFound("user")
+	}
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("user not found: %s", id)
-		}
-		return nil, fmt.Errorf("querying user by ID: %w", err)
+		return nil, fmt.Errorf("mengambil user: %w", err)
 	}
-	return &user, nil
+	return &u, nil
 }
 
-// GetByUsername retrieves a user by username
-func (r *UserRepository) GetByUsername(username string) (*model.User, error) {
-	var user model.User
-	err := r.db.Get(&user, "SELECT id, username, email, password, role_code, created_at, updated_at, is_active, last_login_at FROM users WHERE username = ?", username)
+// FindPrincipal memuat hak akses dan permission efektif seorang user.
+// Jika user punya lebih dari satu hak akses, dipilih level terkecil.
+func (r *UserRepository) FindPrincipal(ctx context.Context, userID int64) (*rbac.Principal, error) {
+	var row struct {
+		ID        int64          `db:"id"`
+		Username  string         `db:"username"`
+		RoleID    sql.NullInt64  `db:"role_id"`
+		RoleCode  sql.NullString `db:"role_code"`
+		ProdiID   sql.NullInt64  `db:"prodi_id"`
+		ProdiCode sql.NullString `db:"prodi_code"`
+		IsActive  bool           `db:"is_active"`
+	}
+	err := r.db.GetContext(ctx, &row, `
+		SELECT u.id, u.username, u.is_active,
+		       h.id AS role_id, h.code AS role_code,
+		       uh.prodi_id, ps.code AS prodi_code
+		FROM `+"`user`"+` u
+		LEFT JOIN user_hak_akses uh ON uh.user_id = u.id
+		LEFT JOIN hak_akses h ON h.id = uh.hak_akses_id
+		LEFT JOIN program_studi ps ON ps.id = uh.prodi_id
+		WHERE u.id = ?
+		ORDER BY h.level ASC
+		LIMIT 1`, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, model.WrapNotFound("user")
+	}
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("user not found: %s", username)
-		}
-		return nil, fmt.Errorf("querying user by username: %w", err)
+		return nil, fmt.Errorf("mengambil principal: %w", err)
 	}
-	return &user, nil
+	if !row.IsActive {
+		return nil, fmt.Errorf("akun tidak aktif")
+	}
+	if !row.RoleCode.Valid {
+		return nil, fmt.Errorf("user belum memiliki hak akses")
+	}
+
+	p := &rbac.Principal{
+		UserID:      row.ID,
+		Username:    row.Username,
+		Role:        row.RoleCode.String,
+		Permissions: make(map[string]bool),
+	}
+	if row.ProdiID.Valid {
+		p.ProdiID = row.ProdiID.Int64
+	}
+	if row.ProdiCode.Valid {
+		p.ProdiCode = row.ProdiCode.String
+	}
+
+	var perms []string
+	if err := r.db.SelectContext(ctx, &perms, `
+		SELECT p.code FROM permission p
+		JOIN hak_akses_permission hp ON hp.permission_id = p.id
+		WHERE hp.hak_akses_id = ?`, row.RoleID.Int64); err != nil {
+		return nil, fmt.Errorf("mengambil permission: %w", err)
+	}
+	for _, code := range perms {
+		p.Permissions[code] = true
+	}
+	return p, nil
 }
 
-// Search searches for users matching the filter
-func (r *UserRepository) Search(filter *model.UserFilter) ([]*model.User, error) {
-	return model.Search(r.db, filter)
-}
-
-// Count counts users matching the filter
-func (r *UserRepository) Count(filter *model.UserFilter) (int, error) {
-	query := "SELECT COUNT(*) FROM users WHERE 1=1"
-	args := []interface{}{}
-	argIdx := 1
-
-	if filter.Username != "" {
-		query += fmt.Sprintf(" AND username LIKE ?", argIdx)
-		args = append(args, "%"+filter.Username+"%")
-		argIdx++
-	}
-
-	if filter.RoleCode != "" {
-		query += fmt.Sprintf(" AND role_code = ?", argIdx)
-		args = append(args, filter.RoleCode)
-		argIdx++
-	}
-
-	if filter.IsActive != nil {
-		query += fmt.Sprintf(" AND is_active = ?", argIdx)
-		args = append(args, 1)
-		argIdx++
-	}
-
+// ExistsByUsernameOrEmail mengecek duplikat akun.
+func (r *UserRepository) ExistsByUsernameOrEmail(ctx context.Context, username, email string) (bool, error) {
 	var count int
-	err := r.db.Get(&count, query, args...)
-	if err != nil {
-		return 0, fmt.Errorf("counting users: %w", err)
+	if err := r.db.GetContext(ctx, &count,
+		"SELECT COUNT(*) FROM `user` WHERE username = ? OR email = ?", username, email); err != nil {
+		return false, fmt.Errorf("cek duplikat user: %w", err)
 	}
-	return count, nil
+	return count > 0, nil
 }
 
-// TableName returns the database table name
-func (r *UserRepository) TableName() string {
-	return "users"
+// ListProgramStudi mengambil semua program studi.
+func (r *UserRepository) ListProgramStudi(ctx context.Context) ([]model.ProgramStudi, error) {
+	var rows []model.ProgramStudi
+	if err := r.db.SelectContext(ctx, &rows, "SELECT id, code, name FROM program_studi ORDER BY id"); err != nil {
+		return nil, fmt.Errorf("mengambil program studi: %w", err)
+	}
+	return rows, nil
+}
+
+// FindProgramStudiByCode mencari program studi berdasarkan kode.
+func (r *UserRepository) FindProgramStudiByCode(ctx context.Context, code string) (*model.ProgramStudi, error) {
+	var p model.ProgramStudi
+	err := r.db.GetContext(ctx, &p, "SELECT id, code, name FROM program_studi WHERE code = ?", code)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, model.WrapNotFound("program studi")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("mengambil program studi: %w", err)
+	}
+	return &p, nil
 }
