@@ -1,238 +1,188 @@
 package database
 
 import (
-	"database/sql"
+	"context"
+	"embed"
 	"fmt"
+	"io/fs"
 	"log"
+	"os"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/rpl/rpl-web/internal/auth"
+	"github.com/rpl/rpl-web/internal/config"
+
 	_ "github.com/go-sql-driver/mysql"
 )
 
-// DB holds the database connection and configuration
-type DB struct {
-	*sqlx.DB
-	Config *Config
-}
+//go:embed migrations/*.sql
+var migrationsFS embed.FS
 
-// Config holds database configuration
-type Config struct {
-	Host         string
-	Port         string
-	Username     string
-	Password     string
-	DBName       string
-	MaxOpenConns int
-	MaxIdleConns int
-	ConnMaxLifetime time.Duration
-	ConnMaxIdleTime time.Duration
-}
-
-// NewDB creates a new database connection
-func NewDB(cfg *Config) (*DB, error) {
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
-		cfg.Username, cfg.Password, cfg.Host, cfg.Port, cfg.DBName)
-
-	db, err := sql.Open("mysql", dsn)
+// Connect opens a MySQL connection pool using environment-based config.
+func Connect(ctx context.Context, cfg config.Database) (*sqlx.DB, error) {
+	db, err := sqlx.Open("mysql", cfg.DSN())
 	if err != nil {
-		return nil, fmt.Errorf("opening database: %w", err)
+		return nil, fmt.Errorf("membuka koneksi mysql: %w", err)
 	}
+	db.SetMaxOpenConns(cfg.MaxOpenConns)
+	db.SetMaxIdleConns(cfg.MaxIdleConns)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxIdleTime(1 * time.Minute)
 
-	// Wrap with sqlx for extended features
-	dbx := sqlx.NewDb(db, "mysql")
-
-	// Set connection pool settings
-	dbx.SetMaxOpenConns(cfg.MaxOpenConns)
-	dbx.SetMaxIdleConns(cfg.MaxIdleConns)
-	dbx.SetConnMaxLifetime(cfg.ConnMaxLifetime)
-	dbx.SetConnMaxIdleTime(cfg.ConnMaxIdleTime)
-
-	// Verify connection
-	if err := dbx.Ping(); err != nil {
-		return nil, fmt.Errorf("pinging database: %w", err)
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := db.PingContext(pingCtx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("ping mysql: %w", err)
 	}
-
-	log.Println("Database connection established")
-	return &DB{DB: dbx, Config: cfg}, nil
+	return db, nil
 }
 
-// Migrate runs database migrations from the migrations directory
-func Migrate(databaseURL string) error {
-	// This will be implemented using golang-migrate CLI
-	// For now, we'll use raw SQL execution
-	log.Println("Migration runner - use golang-migrate CLI")
+// Migrate applies every embedded migration exactly once, in file name order.
+func Migrate(ctx context.Context, db *sqlx.DB) error {
+	if _, err := db.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS schema_migrations (
+			version VARCHAR(255) NOT NULL PRIMARY KEY,
+			applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+		) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`); err != nil {
+		return fmt.Errorf("membuat tabel schema_migrations: %w", err)
+	}
+
+	entries, err := fs.ReadDir(migrationsFS, "migrations")
+	if err != nil {
+		return fmt.Errorf("membaca folder migrasi: %w", err)
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".sql") {
+			names = append(names, e.Name())
+		}
+	}
+	sort.Strings(names)
+
+	for _, name := range names {
+		var applied int
+		if err := db.GetContext(ctx, &applied,
+			"SELECT COUNT(*) FROM schema_migrations WHERE version = ?", name); err != nil {
+			return fmt.Errorf("cek migrasi %s: %w", name, err)
+		}
+		if applied > 0 {
+			continue
+		}
+
+		raw, err := migrationsFS.ReadFile("migrations/" + name)
+		if err != nil {
+			return fmt.Errorf("membaca migrasi %s: %w", name, err)
+		}
+
+		if err := runMigration(ctx, db, name, string(raw)); err != nil {
+			return err
+		}
+		log.Printf("migrasi diterapkan: %s", name)
+	}
 	return nil
 }
 
-// WithTx executes a function within a database transaction
-func WithTx(db *sqlx.DB, fn func(tx *sqlx.Tx) error) error {
-	tx, err := db.Beginx()
+func runMigration(ctx context.Context, db *sqlx.DB, name, script string) error {
+	tx, err := db.BeginTxx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("beginning transaction: %w", err)
+		return fmt.Errorf("memulai transaksi migrasi %s: %w", name, err)
 	}
+	defer tx.Rollback()
 
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-			panic(r)
+	for _, stmt := range SplitStatements(script) {
+		if _, err := tx.ExecContext(ctx, stmt); err != nil {
+			return fmt.Errorf("menjalankan migrasi %s: %w", name, err)
 		}
-	}()
-
-	if err := fn(tx); err != nil {
-		tx.Rollback()
-		return err
 	}
-
+	if _, err := tx.ExecContext(ctx,
+		"INSERT INTO schema_migrations (version) VALUES (?)", name); err != nil {
+		return fmt.Errorf("mencatat migrasi %s: %w", name, err)
+	}
 	return tx.Commit()
 }
 
-// PaginatedQuery executes a query with pagination support
-type PaginatedQuery struct {
-	Page     int
-	PageSize int
-	SortBy   string
-	SortDir  string // "ASC" or "DESC"
-}
-
-// PaginationMeta holds pagination metadata
-type PaginationMeta struct {
-	Total      int `json:"total"`
-	Page       int `json:"page"`
-	PageSize   int `json:"page_size"`
-	TotalPages int `json:"total_pages"`
-	HasNext    bool `json:"has_next"`
-	HasPrev    bool `json:"has_prev"`
-}
-
-// PaginatedResult holds paginated query results
-type PaginatedResult struct {
-	Data       interface{} `json:"data"`
-	Meta       PaginationMeta `json:"meta"`
-}
-
-// ApplyPagination applies pagination to a query
-func ApplyPagination(q *sqlx.QueryIdx, p *PaginatedQuery) (PaginatedResult, error) {
-	// Count total records
-	var total int
-	countQuery, countArgs, err := sqlx.In("SELECT COUNT(*) AS total FROM (?1)", q.Query)
-	if err != nil {
-		return PaginatedResult{}, fmt.Errorf("building count query: %w", err)
-	}
-	countQuery = db.Rebind(countQuery)
-	if err := q.Select(&total, countArgs...); err != nil {
-		return PaginatedResult{}, fmt.Errorf("counting records: %w", err)
-	}
-
-	// Calculate pagination
-	page := p.Page
-	pageSize := p.PageSize
-	if page < 1 {
-		page = 1
-	}
-	if pageSize < 1 {
-		pageSize = 10
-	}
-
-	offset := (page - 1) * pageSize
-	totalPages := (total + pageSize - 1) / pageSize // ceiling division
-
-	// Apply limit and offset to main query
-	limitedQuery, limitedArgs, err := sqlx.In(q.Query+" LIMIT ? OFFSET ?", limitedArgs...)
-	if err != nil {
-		return PaginatedResult{}, fmt.Errorf("building limited query: %w", err)
-	}
-
-	// Add ORDER BY if specified
-	if p.SortBy != "" {
-		sortDir := p.SortDir
-		if sortDir == "" {
-			sortDir = "ASC"
+// SplitStatements memecah file SQL menjadi statement individual. Komentar
+// baris (-- ...) dibuang dan pemisah dilakukan pada karakter ';'.
+func SplitStatements(script string) []string {
+	var cleaned strings.Builder
+	for _, line := range strings.Split(script, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "--") {
+			continue
 		}
-		limitedQuery = fmt.Sprintf("%s ORDER BY %s %s", limitedQuery, p.SortBy, sortDir)
+		cleaned.WriteString(line)
+		cleaned.WriteString("\n")
 	}
 
-	limitedQuery, limitedArgs, err = sqlx.In(limitedQuery, append(limitedArgs, pageSize, offset)...)
+	var statements []string
+	for _, part := range strings.Split(cleaned.String(), ";") {
+		if stmt := strings.TrimSpace(part); stmt != "" {
+			statements = append(statements, stmt)
+		}
+	}
+	return statements
+}
+
+// SeedSuperAdmin creates the first superadmin only when the user table is
+// empty. Credentials come from SUPERADMIN_USERNAME / SUPERADMIN_PASSWORD.
+func SeedSuperAdmin(ctx context.Context, db *sqlx.DB) error {
+	var count int
+	if err := db.GetContext(ctx, &count, "SELECT COUNT(*) FROM `user`"); err != nil {
+		return fmt.Errorf("menghitung user: %w", err)
+	}
+	if count > 0 {
+		return nil
+	}
+
+	username := os.Getenv("SUPERADMIN_USERNAME")
+	if username == "" {
+		username = "superadmin"
+	}
+	email := os.Getenv("SUPERADMIN_EMAIL")
+	if email == "" {
+		email = "superadmin@example.com"
+	}
+	password := os.Getenv("SUPERADMIN_PASSWORD")
+	if password == "" {
+		password = "Admin#12345"
+		log.Println("PERINGATAN: SUPERADMIN_PASSWORD kosong, memakai password default. Ubah segera.")
+	}
+
+	hash, err := auth.HashPassword(password)
 	if err != nil {
-		return PaginatedResult{}, fmt.Errorf("building limited query with args: %w", err)
+		return fmt.Errorf("hash password superadmin: %w", err)
 	}
 
-	// Execute query
-	var data []map[string]interface{}
-	if err := q.Select(&data, limitedArgs...); err != nil {
-		return PaginatedResult{}, fmt.Errorf("executing paginated query: %w", err)
+	tx, err := db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("memulai transaksi seed: %w", err)
+	}
+	defer tx.Rollback()
+
+	res, err := tx.ExecContext(ctx,
+		"INSERT INTO `user` (username, email, password_hash, nama_lengkap) VALUES (?, ?, ?, ?)",
+		username, email, hash, "Super Admin")
+	if err != nil {
+		return fmt.Errorf("membuat superadmin: %w", err)
+	}
+	userID, err := res.LastInsertId()
+	if err != nil {
+		return fmt.Errorf("membaca id superadmin: %w", err)
 	}
 
-	meta := PaginationMeta{
-		Total:      total,
-		Page:       page,
-		PageSize:   pageSize,
-		TotalPages: totalPages,
-		HasNext:    page < totalPages,
-		HasPrev:    page > 1,
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO user_hak_akses (user_id, hak_akses_id)
+		SELECT ?, id FROM hak_akses WHERE code = 'superadmin'`, userID); err != nil {
+		return fmt.Errorf("memberi hak akses superadmin: %w", err)
 	}
 
-	return PaginatedResult{
-		Data:       data,
-		Meta:       meta,
-	}, nil
-}
-
-// Common database utilities
-
-// SafeScan scans a row into a struct, handling NULL values
-func SafeScan(dest ...interface{}) sqlx.Scanner {
-	return func(rows *sqlx.Rows) error {
-		return rows.Scan(dest...)
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit seed: %w", err)
 	}
-}
-
-// NullString is a helper for NULLable string columns
-type NullString struct {
-	String string
-	Valid  bool
-}
-
-// NullInt64 is a helper for NULLable int64 columns
-type NullInt64 struct {
-	Int64  int64
-	Valid  bool
-}
-
-// NullFloat64 is a helper for NULLable float64 columns
-type NullFloat64 struct {
-	Float64 float64
-	Valid   bool
-}
-
-// ScanNullString scans a NULLable string from database
-func ScanNullString(rows *sqlx.Rows, dest *NullString) error {
-	var s sql.NullString
-	if err := rows.Scan(&s); err != nil {
-		return err
-	}
-	dest.String = s.String
-	dest.Valid = s.Valid
+	log.Printf("superadmin dibuat dengan username %q", username)
 	return nil
-}
-
-// ScanNullInt64 scans a NULLable int64 from database
-func ScanNullInt64(rows *sqlx.Rows, dest *NullInt64) error {
-	var i sql.NullInt64
-	if err := rows.Scan(&i); err != nil {
-		return err
-	}
-	dest.Int64 = i.Int64
-	dest.Valid = i.Valid
-	return nil
-}
-
-// Pinger interface for pinging database connections
-type Pinger interface {
-	Ping() error
-}
-
-// Pings checks the database connection is alive
-func Pings(db Pinger) error {
-	return db.Ping()
 }
