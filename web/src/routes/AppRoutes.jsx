@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom"
 import ProtectedRoute from "../components/common/ProtectedRoute"
 import KomponenDemo from "../pages/public/KomponenDemo"
+import FormDemo from "../pages/public/FormDemo"
 
 const Page = ({ children }) => <div className="p-6">{children}</div>
 
@@ -12,6 +13,7 @@ const AppRoutes = () => {
       <Route path="/register" element={<Page>Register</Page>} />
       <Route path="/program-studi" element={<Page>Program Studi</Page>} />
       <Route path="/komponen-demo" element={<KomponenDemo />} />
+      <Route path="/form-demo" element={<FormDemo />} />
       <Route
         path="/me/pendaftaran"
         element={
