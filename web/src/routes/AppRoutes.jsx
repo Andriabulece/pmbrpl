@@ -1,24 +1,65 @@
 import { Route, Routes } from "react-router-dom"
 import ProtectedRoute from "../components/common/ProtectedRoute"
+import ProgramStudiList from "../pages/public/ProgramStudiList"
+import NotFoundPage from "../pages/public/NotFoundPage"
+import LoginPage from "../pages/auth/LoginPage"
+import RegisterPage from "../pages/auth/RegisterPage"
 import KomponenDemo from "../pages/public/KomponenDemo"
 import FormDemo from "../pages/public/FormDemo"
+import BerandaMahasiswa from "../pages/Mahasiswa/BerandaMahasiswa"
+import FormulirPage from "../pages/Mahasiswa/FormulirPage"
+import PengalamanKerjaPage from "../pages/Mahasiswa/PengalamanKerjaPage"
+import AsesmenSayaPage from "../pages/Mahasiswa/AsesmenSayaPage"
+import BerkasSayaPage from "../pages/Mahasiswa/BerkasSayaPage"
 
 const Page = ({ children }) => <div className="p-6">{children}</div>
 
 const AppRoutes = () => {
   return (
     <Routes>
-      <Route path="/" element={<Page>Beranda</Page>} />
-      <Route path="/login" element={<Page>Login</Page>} />
-      <Route path="/register" element={<Page>Register</Page>} />
-      <Route path="/program-studi" element={<Page>Program Studi</Page>} />
+      <Route path="/" element={<ProgramStudiList />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/program-studi" element={<ProgramStudiList />} />
       <Route path="/komponen-demo" element={<KomponenDemo />} />
       <Route path="/form-demo" element={<FormDemo />} />
+      <Route
+        path="/me"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <BerandaMahasiswa />
+          </ProtectedRoute>
+        }
+      />
       <Route
         path="/me/pendaftaran"
         element={
           <ProtectedRoute roles={["mahasiswa"]}>
-            <Page>Formulir Pendaftaran</Page>
+            <FormulirPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/me/pengalaman"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <PengalamanKerjaPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/me/asesmen"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <AsesmenSayaPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/me/berkas"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <BerkasSayaPage />
           </ProtectedRoute>
         }
       />
@@ -30,7 +71,7 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
-      <Route path="*" element={<Page>404</Page>} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
 }
