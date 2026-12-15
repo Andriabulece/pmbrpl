@@ -48,9 +48,19 @@ export const deletePengalaman = async (id) => {
   return data
 }
 
-// Backend belum punya endpoint asesmen milik user. Sesuai ISSUE-06 jangan
-// mengarang endpoint; pemanggilan 404 ditangani halaman sebagai "belum tersedia".
+// Backend tidak menyediakan GET /me/asesmen. Endpoint yang tersedia adalah
+// GET /pendaftaran/:id/assesmen, jadi id pendaftaran milik user diambil dulu.
 export const getMyAsesmen = async () => {
-  const { data } = await api.get("/me/asesmen")
+  let pendaftaran
+  try {
+    const { data } = await api.get("/me/pendaftaran")
+    pendaftaran = data.data
+  } catch (err) {
+    if (err.response?.status === 404) return []
+    throw err
+  }
+  if (!pendaftaran?.id) return []
+
+  const { data } = await api.get(`/pendaftaran/${pendaftaran.id}/assesmen`)
   return data.data
 }

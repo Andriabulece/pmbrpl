@@ -6,10 +6,8 @@ import Card from "../../components/ui/Card"
 import Alert from "../../components/ui/Alert"
 import Button from "../../components/ui/Button"
 import TextField from "../../components/forms/TextField"
-import SelectField from "../../components/forms/SelectField"
 import { useAuth } from "../../hooks/useAuth"
 import { registerSchema } from "../../utils/validators"
-import { PROGRAM_STUDI } from "../../utils/constants"
 import * as authApi from "../../api/authApi"
 
 const RegisterPage = () => {
@@ -41,14 +39,9 @@ const RegisterPage = () => {
         navigate("/login")
       }
     } catch (err) {
-      setError(err.response?.data?.message ?? "Registrasi gagal.")
+      setError(err.response?.data?.message ?? err.response?.data?.error ?? "Registrasi gagal.")
     }
   }
-
-  const prodiOptions = PROGRAM_STUDI.map((prodi) => ({
-    value: prodi.kode,
-    label: prodi.nama,
-  }))
 
   return (
     <div className="max-w-md mx-auto mt-10 px-6">
@@ -62,8 +55,15 @@ const RegisterPage = () => {
         )}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <TextField
-            label="Nama"
-            name="name"
+            label="Nama Lengkap"
+            name="nama_lengkap"
+            register={register}
+            errors={errors}
+            required
+          />
+          <TextField
+            label="Username"
+            name="username"
             register={register}
             errors={errors}
             required
@@ -82,14 +82,6 @@ const RegisterPage = () => {
             type="password"
             register={register}
             errors={errors}
-            required
-          />
-          <SelectField
-            label="Program Studi"
-            name="program_studi"
-            register={register}
-            errors={errors}
-            options={prodiOptions}
             required
           />
           <Button type="submit" loading={isSubmitting}>

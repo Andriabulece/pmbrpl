@@ -34,12 +34,30 @@ const PendaftaranForm = ({
     label: prodi.nama,
   }))
 
+  const genderOptions = [
+    { value: "L", label: "Laki-laki" },
+    { value: "P", label: "Perempuan" },
+  ]
+
+  const pendidikanOptions = ["SMA/SMK", "D3", "S1", "S2", "S3"].map((value) => ({
+    value,
+    label: value,
+  }))
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <TextField
           label="Nama Lengkap"
           name="nama_lengkap"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Nama Ibu Kandung"
+          name="nama_ibu_kandung"
           register={register}
           errors={errors}
           required
@@ -71,16 +89,23 @@ const PendaftaranForm = ({
           required
           disabled={disabled}
         />
-        <div className="sm:col-span-2">
-          <TextField
-            label="Alamat"
-            name="alamat"
-            register={register}
-            errors={errors}
-            required
-            disabled={disabled}
-          />
-        </div>
+        <SelectField
+          label="Jenis Kelamin"
+          name="jenis_kelamin"
+          register={register}
+          errors={errors}
+          options={genderOptions}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Agama"
+          name="agama"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
         <TextField
           label="No. WA"
           name="no_wa"
@@ -93,6 +118,89 @@ const PendaftaranForm = ({
           label="Email"
           name="alamat_email"
           type="email"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="No. NPWP"
+          name="no_npwp"
+          register={register}
+          errors={errors}
+          disabled={disabled}
+        />
+        <div className="sm:col-span-2">
+          <TextField
+            label="Alamat"
+            name="alamat"
+            register={register}
+            errors={errors}
+            required
+            disabled={disabled}
+          />
+        </div>
+        <TextField
+          label="RT"
+          name="rt"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="RW"
+          name="rw"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Desa / Kelurahan"
+          name="desa_kelurahan"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Kecamatan"
+          name="kecamatan"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Kabupaten / Kota"
+          name="kabupaten_kota"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Provinsi"
+          name="provinsi"
+          register={register}
+          errors={errors}
+          required
+          disabled={disabled}
+        />
+        <SelectField
+          label="Pendidikan Terakhir"
+          name="pendidikan_terakhir"
+          register={register}
+          errors={errors}
+          options={pendidikanOptions}
+          required
+          disabled={disabled}
+        />
+        <TextField
+          label="Tahun Lulus SMA"
+          name="tahun_lulus_sma"
+          type="number"
           register={register}
           errors={errors}
           required

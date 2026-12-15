@@ -31,12 +31,14 @@ const LoginPage = () => {
   const onSubmit = async (values) => {
     setError(null)
     try {
-      const { token, user: loggedInUser } = await authApi.login(values.email, values.password)
+      const { token, user: loggedInUser } = await authApi.login(values.username, values.password)
       setSession(token, loggedInUser)
       navigate("/")
     } catch (err) {
       setError(
-        err.response?.data?.message ?? "Login gagal. Periksa email dan kata sandi."
+        err.response?.data?.message ??
+          err.response?.data?.error ??
+          "Login gagal. Periksa username dan kata sandi."
       )
     }
   }
@@ -53,9 +55,8 @@ const LoginPage = () => {
         )}
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <TextField
-            label="Email"
-            name="email"
-            type="email"
+            label="Username"
+            name="username"
             register={register}
             errors={errors}
             required
