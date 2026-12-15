@@ -3,6 +3,7 @@ import Alert from "../../components/ui/Alert"
 import Card from "../../components/ui/Card"
 import LoadingSpinner from "../../components/ui/LoadingSpinner"
 import Table from "../../components/ui/Table"
+import BackButton from "../../components/ui/BackButton"
 import { listUsers } from "../../api/adminApi"
 
 const columns = [
@@ -43,6 +44,7 @@ const ManajemenUserPage = () => {
 
   return (
     <div className="max-w-5xl mx-auto p-6 space-y-4">
+      <BackButton />
       <Card title="Manajemen Pengguna">
         <p className="mb-4 text-sm text-gray-500">
           Halaman ini hanya menampilkan daftar pengguna (read-only).

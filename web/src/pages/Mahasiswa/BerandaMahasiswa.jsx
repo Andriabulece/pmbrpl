@@ -5,6 +5,7 @@ import LoadingSpinner from "../../components/ui/LoadingSpinner"
 import Alert from "../../components/ui/Alert"
 import { useAuth } from "../../hooks/useAuth"
 import { usePendaftaran } from "../../hooks/usePendaftaran"
+import BackButton from "../../components/ui/BackButton"
 
 const MENU = [
   { to: "/me/pendaftaran", label: "Formulir Pendaftaran" },
@@ -19,6 +20,7 @@ const BerandaMahasiswa = () => {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
+      <BackButton />
       <Card title="Beranda Mahasiswa">
         <p className="text-gray-700">
           Selamat datang, <span className="font-medium">{user?.name || user?.username}</span>

@@ -6,6 +6,7 @@ import Button from "../../components/ui/Button"
 import LoadingSpinner from "../../components/ui/LoadingSpinner"
 import FileUploadField from "../../components/forms/FileUploadField"
 import { usePendaftaran } from "../../hooks/usePendaftaran"
+import BackButton from "../../components/ui/BackButton"
 import { downloadBerkas, listBerkas, uploadBerkas } from "../../api/berkasApi"
 import { BERKAS_JENIS } from "../../utils/constants"
 
@@ -101,6 +102,7 @@ const BerkasSayaPage = () => {
 
   return (
     <div className="max-w-3xl mx-auto p-6">
+      <BackButton />
       <Card title="Berkas Pendaftaran">
         {errorPendaftaran && (
           <div className="mb-4">

@@ -11,6 +11,7 @@ import SelectField from "../../components/forms/SelectField"
 import { getPendaftaran, updateStatus, verifyBerkas } from "../../api/adminApi"
 import { downloadBerkas, listBerkas } from "../../api/berkasApi"
 import { PROGRAM_STUDI, STATUS_LABEL, STATUS_PENDAFTARAN } from "../../utils/constants"
+import BackButton from "../../components/ui/BackButton"
 
 const PRODI_LABEL = Object.fromEntries(PROGRAM_STUDI.map((prodi) => [prodi.kode, prodi.nama]))
 
@@ -213,6 +214,7 @@ const DetailPendaftaranPage = () => {
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
+      <BackButton />
       {success && (
         <Alert type="success" onClose={() => setSuccess(null)}>
           {success}

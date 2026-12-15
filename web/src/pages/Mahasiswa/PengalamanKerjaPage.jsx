@@ -6,6 +6,7 @@ import Alert from "../../components/ui/Alert"
 import Button from "../../components/ui/Button"
 import LoadingSpinner from "../../components/ui/LoadingSpinner"
 import TextField from "../../components/forms/TextField"
+import BackButton from "../../components/ui/BackButton"
 import {
   addPengalaman,
   deletePengalaman,
@@ -87,6 +88,7 @@ const PengalamanKerjaPage = () => {
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
+      <BackButton />
       <Card title="Tambah Pengalaman Kerja">
         {formError && (
           <div className="mb-4">
