@@ -94,6 +94,8 @@ func (s *AuthService) Login(ctx context.Context, req model.LoginRequest) (*model
 		return nil, err
 	}
 
+	u.ProgramStudi = p.ProdiCode
+
 	return &model.LoginResponse{
 		Token: token,
 		User:  u,
