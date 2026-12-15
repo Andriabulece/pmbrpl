@@ -12,7 +12,9 @@ import { BERKAS_JENIS } from "../../utils/constants"
 const JENIS_LABEL = {
   ktp: "KTP",
   kk: "Kartu Keluarga",
-  ijazah: "Ijazah",
+  ijazah_sma: "Ijazah SMA",
+  tn_sma: "Transkrip Nilai SMA",
+  bukti_bayar: "Bukti Pembayaran",
 }
 
 const STATUS_LABEL = {

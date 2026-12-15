@@ -22,12 +22,24 @@ const FormulirPage = () => {
     if (!data) return {}
     return {
       nama_lengkap: data.nama_lengkap ?? "",
+      nama_ibu_kandung: data.nama_ibu_kandung ?? "",
       nik_noktp: data.nik_noktp ?? "",
       tempat_lahir: data.tempat_lahir ?? "",
       tanggal_lahir: data.tanggal_lahir ? String(data.tanggal_lahir).slice(0, 10) : "",
+      jenis_kelamin: data.jenis_kelamin ?? "",
+      agama: data.agama ?? "",
       alamat: data.alamat ?? "",
+      rt: data.rt ?? "",
+      rw: data.rw ?? "",
+      desa_kelurahan: data.desa_kelurahan ?? "",
+      kecamatan: data.kecamatan ?? "",
+      kabupaten_kota: data.kabupaten_kota ?? "",
+      provinsi: data.provinsi ?? "",
       no_wa: data.no_wa ?? "",
+      no_npwp: data.no_npwp ?? "",
       alamat_email: data.alamat_email ?? "",
+      pendidikan_terakhir: data.pendidikan_terakhir ?? "",
+      tahun_lulus_sma: data.tahun_lulus_sma ? String(data.tahun_lulus_sma) : "",
       prodi_code: data.prodi_code ?? "",
     }
   }, [data])
@@ -52,7 +64,11 @@ const FormulirPage = () => {
     setSuccess(null)
     setActionError(null)
     try {
-      await saveMyPendaftaran(values)
+      await saveMyPendaftaran({
+        ...values,
+        no_npwp: values.no_npwp ?? "",
+        tahun_lulus_sma: Number(values.tahun_lulus_sma),
+      })
       setSuccess("Formulir tersimpan.")
       await refetch()
     } catch (err) {

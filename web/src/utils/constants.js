@@ -38,4 +38,5 @@ export const PROGRAM_STUDI = [
   { kode: "S3IP", nama: "Doktor Informatika" },
 ]
 
-export const BERKAS_JENIS = ["ktp", "kk", "ijazah"]
+// Mengikuti jenis berkas wajib backend agar pendaftaran bisa diajukan.
+export const BERKAS_JENIS = ["ktp", "kk", "ijazah_sma", "tn_sma", "bukti_bayar"]

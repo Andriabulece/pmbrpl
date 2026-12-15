@@ -4,8 +4,6 @@ import ProgramStudiList from "../pages/public/ProgramStudiList"
 import NotFoundPage from "../pages/public/NotFoundPage"
 import LoginPage from "../pages/auth/LoginPage"
 import RegisterPage from "../pages/auth/RegisterPage"
-import KomponenDemo from "../pages/public/KomponenDemo"
-import FormDemo from "../pages/public/FormDemo"
 import BerandaMahasiswa from "../pages/Mahasiswa/BerandaMahasiswa"
 import FormulirPage from "../pages/Mahasiswa/FormulirPage"
 import PengalamanKerjaPage from "../pages/Mahasiswa/PengalamanKerjaPage"
@@ -23,8 +21,6 @@ const AppRoutes = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/program-studi" element={<ProgramStudiList />} />
-      <Route path="/komponen-demo" element={<KomponenDemo />} />
-      <Route path="/form-demo" element={<FormDemo />} />
       <Route
         path="/me"
         element={
