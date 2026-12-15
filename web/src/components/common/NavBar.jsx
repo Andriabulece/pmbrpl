@@ -38,7 +38,7 @@ const NavBar = () => {
                 </Link>
                 <Link to="/me/pendaftaran" className="text-gray-600 hover:text-blue-600 transition">
                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h8m0 0h8m0 0-2.586-1.707A5.5 5.5 0 0115 11a5.5 5.5 0 011 3.552l-2.318 1.763c.118.381.17.832.17 1.283v1a2 2 0 01-2 2h-2.31c-.369 0-.718.07-1.038.193l1.842.687a3.75 3.75 0 00.615 1.853l-1.825 2.535a3.75 3.75 0 00-.338.918l-.256.165a2.25 2.25 0 01-.979.066l-.693-.055a5.004 5.004 0 01-4.503-.28l-.098-.32a2.75 2.75 0 00-.455-1.05l-.047-.172c-.379-.156-.673-.385-.893-.527m8.244-7.244l-2.19 2.19a2.5 2.5 0 01-2.573 0l-1.338-4.195c.118-.38.17-.832.17-1.283v-1a2 2 0 00-2-2h-2.31c-.369 0-.718.07-1.038.193l1.842.687a3.75 3.75 0 00.615 1.853l-1.825 2.535a3.75 3.75 0 00-.338.918l-.256.165a2.25 2.25 0 01-.979.066l-.693-.055a5.004 5.004 0 01-4.503-.28l-.098-.32a2.75 2.75 0 00-.455-1.05l-.047-.172c-.379-.156-.673-.385-.893-.527" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h8m0 0h8m0 0-2.586-1.707A5.5 5.5 0 0115 11a5.5 5.5 0 011 3.552l-2.318 1.763c.118.381.17.832.17 1.283v1a2 2 0 01-2 2h-2.31c-.369 0-.718.07-1.038.193l1.842.687a3.75 3.75 0 00.615 1.853l-1.825 2.535a3.75 3.75 0 00-.338.918l-.256.165a2.25 2.25 0 01-.979.066l-.693-.055a5.004 5.004 0 01-4.503-.28l-.098-.32a2.75 2.75 0 00-.455-1.05l-.047-.172c-.379-.156-.673-.385-.893-.527" />
                   </svg>
                   Formulir Saya
                 </Link>
@@ -48,6 +48,15 @@ const NavBar = () => {
                   </svg>
                   Daftar Pendaftaran
                 </Link>
+                <span className="text-gray-600 text-sm">
+                  Selamat datang, {user.name || user.username}
+                </span>
+                <button
+                  onClick={handleLogout}
+                  className="hidden sm:inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100"
+                >
+                  Logout
+                </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
