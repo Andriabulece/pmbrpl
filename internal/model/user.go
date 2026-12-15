@@ -18,6 +18,9 @@ type User struct {
 	IsActive     bool      `db:"is_active" json:"is_active"`
 	CreatedAt    time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt    time.Time `db:"updated_at" json:"updated_at"`
+	// ProgramStudi adalah kode prodi efektif pengguna. Tidak disimpan di tabel
+	// user; diisi dari hak akses saat login / me.
+	ProgramStudi string `db:"-" json:"program_studi,omitempty"`
 }
 
 // Validate memastikan data akun dasar valid.

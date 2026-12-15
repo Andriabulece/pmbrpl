@@ -75,6 +75,7 @@ func (h *AuthHandler) Me(c *gin.Context) {
 	for code := range p.Permissions {
 		perms = append(perms, code)
 	}
+	user.ProgramStudi = p.ProdiCode
 	c.JSON(http.StatusOK, gin.H{
 		"user":        user,
 		"role":        p.Role,
