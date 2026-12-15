@@ -51,7 +51,7 @@ export const AuthProvider = ({ children }) => {
     let active = true
 
     api
-      .get("/me")
+      .get("/auth/me")
       .then(({ data }) => {
         if (active) setUser(normalizeUser(data))
       })

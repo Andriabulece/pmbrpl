@@ -6,6 +6,11 @@ import LoginPage from "../pages/auth/LoginPage"
 import RegisterPage from "../pages/auth/RegisterPage"
 import KomponenDemo from "../pages/public/KomponenDemo"
 import FormDemo from "../pages/public/FormDemo"
+import BerandaMahasiswa from "../pages/Mahasiswa/BerandaMahasiswa"
+import FormulirPage from "../pages/Mahasiswa/FormulirPage"
+import PengalamanKerjaPage from "../pages/Mahasiswa/PengalamanKerjaPage"
+import AsesmenSayaPage from "../pages/Mahasiswa/AsesmenSayaPage"
+import BerkasSayaPage from "../pages/Mahasiswa/BerkasSayaPage"
 
 const Page = ({ children }) => <div className="p-6">{children}</div>
 
@@ -19,10 +24,42 @@ const AppRoutes = () => {
       <Route path="/komponen-demo" element={<KomponenDemo />} />
       <Route path="/form-demo" element={<FormDemo />} />
       <Route
+        path="/me"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <BerandaMahasiswa />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/me/pendaftaran"
         element={
           <ProtectedRoute roles={["mahasiswa"]}>
-            <Page>Formulir Pendaftaran</Page>
+            <FormulirPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/me/pengalaman"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <PengalamanKerjaPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/me/asesmen"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <AsesmenSayaPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/me/berkas"
+        element={
+          <ProtectedRoute roles={["mahasiswa"]}>
+            <BerkasSayaPage />
           </ProtectedRoute>
         }
       />
