@@ -33,8 +33,7 @@ export const verifyBerkas = async (berkasId) => {
   return data
 }
 
-// Backend belum menyediakan GET /users. Halaman menampilkan error dari backend
-// apa adanya; endpoint tidak dikarang.
+// GET /users tersedia untuk admin (permission user:manage).
 export const listUsers = async () => {
   const { data } = await api.get("/users")
   return data.data

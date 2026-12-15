@@ -7,9 +7,11 @@ import BackButton from "../../components/ui/BackButton"
 import { listUsers } from "../../api/adminApi"
 
 const columns = [
-  { key: "name", label: "Nama" },
+  { key: "nama_lengkap", label: "Nama" },
   { key: "email", label: "Email" },
   { key: "role", label: "Peran" },
+  { key: "prodi_code", label: "Prodi" },
+  { key: "is_active", label: "Aktif", render: (row) => (row.is_active ? "Ya" : "Tidak") },
 ]
 
 const ManajemenUserPage = () => {
