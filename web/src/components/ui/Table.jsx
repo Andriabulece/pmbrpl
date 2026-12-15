@@ -1,4 +1,10 @@
-export default function Table({ columns, data, emptyText = "Tidak ada data", keyField = "id" }) {
+export default function Table({
+  columns,
+  data,
+  emptyText = "Tidak ada data",
+  keyField = "id",
+  onRowClick,
+}) {
   return (
     <table className="min-w-full divide-y divide-gray-200">
       <thead>
@@ -22,10 +28,14 @@ export default function Table({ columns, data, emptyText = "Tidak ada data", key
           </tr>
         ) : (
           data.map((row) => (
-            <tr key={row[keyField]}>
+            <tr
+              key={row[keyField]}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className={onRowClick ? "cursor-pointer hover:bg-gray-50" : undefined}
+            >
               {columns.map((column) => (
                 <td key={column.key} className="px-4 py-3 text-sm text-gray-700">
-                  {row[column.key]}
+                  {column.render ? column.render(row) : row[column.key]}
                 </td>
               ))}
             </tr>
