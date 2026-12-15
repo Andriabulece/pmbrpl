@@ -13,6 +13,9 @@ const normalizeUser = (data) => {
     username: u.username,
     email: u.email,
     role: u.role ?? data.role,
+    // Backend mengirim kode prodi sebagai field top-level "prodi" pada
+    // /auth/login dan /auth/me. Diekspos sebagai program_studi untuk halaman.
+    program_studi: u.program_studi ?? data.prodi ?? null,
   }
 }
 

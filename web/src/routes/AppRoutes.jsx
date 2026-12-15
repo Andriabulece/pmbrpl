@@ -11,8 +11,10 @@ import FormulirPage from "../pages/Mahasiswa/FormulirPage"
 import PengalamanKerjaPage from "../pages/Mahasiswa/PengalamanKerjaPage"
 import AsesmenSayaPage from "../pages/Mahasiswa/AsesmenSayaPage"
 import BerkasSayaPage from "../pages/Mahasiswa/BerkasSayaPage"
-
-const Page = ({ children }) => <div className="p-6">{children}</div>
+import DaftarPendaftaranPage from "../pages/Dosen/DaftarPendaftaranPage"
+import DetailPendaftaranPage from "../pages/Dosen/DetailPendaftaranPage"
+import AsesmenMasukPage from "../pages/Dosen/AsesmenMasukPage"
+import ManajemenUserPage from "../pages/Admin/ManajemenUserPage"
 
 const AppRoutes = () => {
   return (
@@ -67,7 +69,31 @@ const AppRoutes = () => {
         path="/pendaftaran"
         element={
           <ProtectedRoute roles={["dosen", "ka_prodi", "admin", "superadmin"]}>
-            <Page>Daftar Pendaftaran</Page>
+            <DaftarPendaftaranPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/pendaftaran/:id"
+        element={
+          <ProtectedRoute roles={["dosen", "ka_prodi", "admin", "superadmin"]}>
+            <DetailPendaftaranPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/pendaftaran/:id/asesmen"
+        element={
+          <ProtectedRoute roles={["dosen", "ka_prodi", "admin", "superadmin"]}>
+            <AsesmenMasukPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <ProtectedRoute roles={["admin", "superadmin"]}>
+            <ManajemenUserPage />
           </ProtectedRoute>
         }
       />
