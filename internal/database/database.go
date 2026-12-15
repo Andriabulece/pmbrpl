@@ -2,7 +2,9 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -127,17 +129,12 @@ func SplitStatements(script string) []string {
 	return statements
 }
 
-// SeedSuperAdmin creates the first superadmin only when the user table is
-// empty. Credentials come from SUPERADMIN_USERNAME / SUPERADMIN_PASSWORD.
+// SeedSuperAdmin memastikan akun superadmin dari SUPERADMIN_USERNAME selalu
+// tersedia. Akun dibuat (atau diberi hak akses superadmin bila username sudah
+// dipakai) tanpa peduli apakah tabel user sudah berisi data lain. Dengan
+// begitu, database lama yang sudah terisi seed tidak lagi melewatkan pembuatan
+// superadmin.
 func SeedSuperAdmin(ctx context.Context, db *sqlx.DB) error {
-	var count int
-	if err := db.GetContext(ctx, &count, "SELECT COUNT(*) FROM `user`"); err != nil {
-		return fmt.Errorf("menghitung user: %w", err)
-	}
-	if count > 0 {
-		return nil
-	}
-
 	username := os.Getenv("SUPERADMIN_USERNAME")
 	if username == "" {
 		username = "superadmin"
@@ -146,6 +143,20 @@ func SeedSuperAdmin(ctx context.Context, db *sqlx.DB) error {
 	if email == "" {
 		email = "superadmin@example.com"
 	}
+
+	var count int
+	if err := db.GetContext(ctx, &count, `
+		SELECT COUNT(*)
+		FROM `+"`user`"+` u
+		JOIN user_hak_akses uh ON uh.user_id = u.id
+		JOIN hak_akses h ON h.id = uh.hak_akses_id
+		WHERE u.username = ? AND h.code = 'superadmin'`, username); err != nil {
+		return fmt.Errorf("memeriksa superadmin: %w", err)
+	}
+	if count > 0 {
+		return nil
+	}
+
 	password := os.Getenv("SUPERADMIN_PASSWORD")
 	if password == "" {
 		password = "Admin#12345"
@@ -163,26 +174,37 @@ func SeedSuperAdmin(ctx context.Context, db *sqlx.DB) error {
 	}
 	defer tx.Rollback()
 
-	res, err := tx.ExecContext(ctx,
-		"INSERT INTO `user` (username, email, password_hash, nama_lengkap) VALUES (?, ?, ?, ?)",
-		username, email, hash, "Super Admin")
-	if err != nil {
-		return fmt.Errorf("membuat superadmin: %w", err)
-	}
-	userID, err := res.LastInsertId()
-	if err != nil {
-		return fmt.Errorf("membaca id superadmin: %w", err)
+	var userID int64
+	err = tx.GetContext(ctx, &userID, "SELECT id FROM `user` WHERE username = ?", username)
+	if errors.Is(err, sql.ErrNoRows) {
+		res, insErr := tx.ExecContext(ctx,
+			"INSERT INTO `user` (username, email, password_hash, nama_lengkap) VALUES (?, ?, ?, ?)",
+			username, email, hash, "Super Admin")
+		if insErr != nil {
+			return fmt.Errorf("membuat superadmin: %w", insErr)
+		}
+		userID, err = res.LastInsertId()
+		if err != nil {
+			return fmt.Errorf("membaca id superadmin: %w", err)
+		}
+	} else if err != nil {
+		return fmt.Errorf("mencari superadmin: %w", err)
 	}
 
+	// Beri hak akses superadmin bila belum dimiliki (idempoten).
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO user_hak_akses (user_id, hak_akses_id)
-		SELECT ?, id FROM hak_akses WHERE code = 'superadmin'`, userID); err != nil {
+		SELECT ?, id FROM hak_akses WHERE code = 'superadmin'
+		AND NOT EXISTS (
+			SELECT 1 FROM user_hak_akses uh
+			WHERE uh.user_id = ? AND uh.hak_akses_id = hak_akses.id
+		)`, userID, userID); err != nil {
 		return fmt.Errorf("memberi hak akses superadmin: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit seed: %w", err)
 	}
-	log.Printf("superadmin dibuat dengan username %q", username)
+	log.Printf("superadmin %q siap digunakan", username)
 	return nil
 }
