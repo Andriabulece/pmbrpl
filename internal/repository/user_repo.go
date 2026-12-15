@@ -157,6 +157,23 @@ func (r *UserRepository) ExistsByUsernameOrEmail(ctx context.Context, username, 
 	return count > 0, nil
 }
 
+// ListUsers mengambil daftar pengguna beserta role dan kode prodi.
+func (r *UserRepository) ListUsers(ctx context.Context) ([]model.UserListItem, error) {
+	rows := make([]model.UserListItem, 0)
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT u.id, u.username, u.email, u.nama_lengkap, u.is_active,
+		       COALESCE(h.code, '') AS role,
+		       COALESCE(ps.code, '') AS prodi_code
+		FROM `+"`user`"+` u
+		LEFT JOIN user_hak_akses uh ON uh.user_id = u.id
+		LEFT JOIN hak_akses h ON h.id = uh.hak_akses_id
+		LEFT JOIN program_studi ps ON ps.id = uh.prodi_id
+		ORDER BY u.id`); err != nil {
+		return nil, fmt.Errorf("mengambil daftar user: %w", err)
+	}
+	return rows, nil
+}
+
 // ListProgramStudi mengambil semua program studi.
 func (r *UserRepository) ListProgramStudi(ctx context.Context) ([]model.ProgramStudi, error) {
 	var rows []model.ProgramStudi

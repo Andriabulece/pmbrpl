@@ -15,6 +15,8 @@ func NewRouter(cfg *config.Config, auth *AuthHandler, pendaftaran *PendaftaranHa
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
+	userHandler := NewUserHandler(users)
+
 	api := router.Group("/api/v1")
 
 	api.POST("/auth/register", auth.Register)
@@ -26,6 +28,10 @@ func NewRouter(cfg *config.Config, auth *AuthHandler, pendaftaran *PendaftaranHa
 		protected.POST("/auth/logout", auth.Logout)
 		protected.GET("/auth/me", auth.Me)
 		protected.GET("/program-studi", auth.ProgramStudi)
+
+		// Manajemen pengguna (read-only) untuk admin.
+		protected.GET("/users",
+			RequirePermission(rbac.PermUserManage), userHandler.List)
 
 		// Data pendaftaran milik sendiri.
 		protected.GET("/me/pendaftaran", pendaftaran.GetOwn)

@@ -74,6 +74,18 @@ type LoginResponse struct {
 	Prodi string `json:"prodi,omitempty"`
 }
 
+// UserListItem adalah baris ringkas daftar pengguna untuk halaman admin.
+// Password hash sengaja tidak disertakan.
+type UserListItem struct {
+	ID          int64  `db:"id" json:"id"`
+	Username    string `db:"username" json:"username"`
+	Email       string `db:"email" json:"email"`
+	NamaLengkap string `db:"nama_lengkap" json:"nama_lengkap"`
+	Role        string `db:"role" json:"role"`
+	ProdiCode   string `db:"prodi_code" json:"prodi_code"`
+	IsActive    bool   `db:"is_active" json:"is_active"`
+}
+
 // ProgramStudi adalah daftar program studi yang didukung.
 type ProgramStudi struct {
 	ID   int64  `db:"id" json:"id"`
