@@ -11,6 +11,7 @@ import SelectField from "../../components/forms/SelectField"
 import { useAuth } from "../../hooks/useAuth"
 import { listPendaftaran } from "../../api/adminApi"
 import { PROGRAM_STUDI, ROLE, STATUS_LABEL, STATUS_PENDAFTARAN } from "../../utils/constants"
+import BackButton from "../../components/ui/BackButton"
 
 const ADMIN_ROLES = [ROLE.ADMIN, ROLE.SUPERADMIN]
 
@@ -102,6 +103,7 @@ const DaftarPendaftaranPage = () => {
 
   return (
     <div className="max-w-5xl mx-auto p-6 space-y-4">
+      <BackButton />
       <Card title="Daftar Pendaftaran">
         {!isAdmin && !fixedProdi && (
           <div className="mb-4">

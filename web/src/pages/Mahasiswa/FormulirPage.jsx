@@ -6,6 +6,7 @@ import Button from "../../components/ui/Button"
 import LoadingSpinner from "../../components/ui/LoadingSpinner"
 import PendaftaranForm from "../../components/forms/PendaftaranForm"
 import { usePendaftaran } from "../../hooks/usePendaftaran"
+import BackButton from "../../components/ui/BackButton"
 import {
   saveMyPendaftaran,
   submitMyPendaftaran,
@@ -100,6 +101,7 @@ const FormulirPage = () => {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-4">
+      <BackButton />
       <Card title="Formulir Pendaftaran">
         {status && (
           <div className="mb-4 flex items-center gap-2">

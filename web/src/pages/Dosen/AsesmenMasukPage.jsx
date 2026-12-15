@@ -5,6 +5,7 @@ import Alert from "../../components/ui/Alert"
 import Button from "../../components/ui/Button"
 import Card from "../../components/ui/Card"
 import TextField from "../../components/forms/TextField"
+import BackButton from "../../components/ui/BackButton"
 import { submitAsesmen } from "../../api/adminApi"
 
 const FIELD_CLASS =
@@ -46,6 +47,7 @@ const AsesmenMasukPage = () => {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-4">
+      <BackButton />
       <Card title="Input Nilai Asesmen">
         {success && (
           <div className="mb-4">

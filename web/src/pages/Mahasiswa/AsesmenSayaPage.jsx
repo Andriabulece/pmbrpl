@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import Card from "../../components/ui/Card"
 import Alert from "../../components/ui/Alert"
 import LoadingSpinner from "../../components/ui/LoadingSpinner"
+import BackButton from "../../components/ui/BackButton"
 import { getMyAsesmen } from "../../api/pendaftaranApi"
 
 const AsesmenSayaPage = () => {
@@ -32,6 +33,7 @@ const AsesmenSayaPage = () => {
 
   return (
     <div className="max-w-3xl mx-auto p-6">
+      <BackButton />
       <Card title="Hasil Asesmen">
         {loading ? (
           <LoadingSpinner />
